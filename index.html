@@ -83,6 +83,9 @@ nav button[aria-current=page]::before{content:"";position:absolute;top:-6px;righ
 .capture input{font-size:1.1rem;min-height:46px}
 .hint{font-size:.84rem;color:var(--mute);min-height:1.4em}
 .hint b{color:var(--accent);font-weight:600}
+.many{display:flex;flex-wrap:wrap;gap:.35rem .5rem;padding:.2rem 0}.many>span{background:var(--blush);border-radius:8px;padding:.15rem .6rem;color:var(--ink)}
+.wrap[hidden]{display:none}.chip.hard{background:var(--blush);color:var(--ink);font-weight:600}
+.easy{max-width:620px;margin:0 auto 1rem}.easy .task{min-height:60px}.easy .et{flex:1;font-size:1.15rem}.easy .task.done .et{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--accent)}.easy .evs{margin:1rem 0 .2rem}.easy .hint{margin:1rem 0}
 .btn{background:var(--accent);color:var(--on-accent);padding:.35rem 1.15rem;min-height:42px;border-radius:8px;font-weight:500;white-space:nowrap}
 .btn.q{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line3)}
 .btn:disabled{opacity:.45}
@@ -403,7 +406,7 @@ function feats(s,d=day(s)){const o=S(),f={},v=blocksFor(d);
  if(d.tasks.length)put('tasks',d.tasks.filter(t=>t.done).length/d.tasks.length);const hb=habits();if(hb.length)put('habits',hb.filter(x=>d.habits[x.id]).length/hb.length);
  put('grat',d.grat.filter(x=>x.trim()).length/3);put('journal',d.journal.trim()||DB.get('pen:'+s)?.st.length?1:0);
  const st=stepsOf(s);if(st.length)put('cycle',st.filter(t=>d.steps[t.id]).length/st.length);
- const a=Object.values(f);return{f,score:a.length?a.reduce((x,y)=>x+y,0)/a.length:0}}
+ if(d.easy)return{f,score:d.easy.filter(x=>x.done).length/3};const a=Object.values(f);return{f,score:a.length?a.reduce((x,y)=>x+y,0)/a.length:0}}
 const touched=s=>{const d=DB.get('day:'+s);if(!d)return false;return feats(s).score>0||!!(d.title||d.sealed||d.events?.length||d.tasks?.length)};
 /* mood plane */
 const MC=['#E6A63A','#6DBBA8','#6672B8','#C74A66'],MN='#E0D5DE';
@@ -423,7 +426,7 @@ const weekNo=(c,s)=>Math.floor(diff(c.start,s)/7)+1;
 const stepsOf=s=>{const c=cycleAt(s);if(!c||weekNo(c,s)>12)return[];const w=D(s).getDay();return c.goals.flatMap(g=>g.tac.filter(t=>t.n.trim()&&t.dow.includes(w)).map(t=>({...t,goal:g.n})))};
 function weekScore(c,n,upto){let p=0,q=0;const st=add(c.start,(n-1)*7);for(let i=0;i<7;i++){const s=add(st,i);if(upto&&s>upto)break;const x=stepsOf(s),d=DB.get('day:'+s);p+=x.length;q+=x.filter(t=>d?.steps?.[t.id]).length}return p?{r:q/p,q,p}:null}
 /* streak forgives a single missed day */
-function streak(id,s){let n=0,miss=0,k=s;if(!DB.get('day:'+k)?.habits?.[id])k=add(k,-1);for(let i=0;i<400;i++,k=add(k,-1)){if(DB.get('day:'+k)?.habits?.[id]){n++;miss=0}else if(++miss>1)break}return n}
+function streak(id,s){let n=0,miss=0,k=s;if(!DB.get('day:'+k)?.habits?.[id])k=add(k,-1);for(let i=0;i<400;i++,k=add(k,-1)){if(DB.get('day:'+k)?.habits?.[id]){n++;miss=0}else if(DB.get('day:'+k)?.easy)continue;else if(++miss>1)break}return n}
 
 /* ───────── ui bits ───────── */
 const ui={saved(t){const e=$('#saved');if(e)e.textContent=t},undo(){const b=$('#undo');if(b)b.disabled=!DB.undo.length},stale(){toast('الكتاب تعدّل من نافذة ثانية','حدّثي',()=>location.reload())}};
@@ -573,9 +576,20 @@ function parse(raw,s){let t=norm(raw),dt=s,m;if(!t)return null;
  m=t.match(/(?:الساعة|الساعه|س)\s*(\d{1,2})(?::(\d\d))?(\s*ونص|\s*وربع)?\s*(الفجر|الصبح|صباحا|ص|الظهر|العصر|المغرب|العشا|العشاء|المسا|مساء|بالليل|الليل|م)?(?=\s|$)/)||t.match(/(?:^|\s)(\d{1,2})(?::(\d\d))?(\s*ونص|\s*وربع)?\s*(الفجر|الصبح|صباحا|ص|الظهر|العصر|المغرب|العشا|العشاء|المسا|مساء|بالليل|الليل|م)(?=\s|$)/);
  if(m&&+m[1]<25){let H=+m[1];const p=m[4]||'';if(H<12&&/العصر|المغرب|العشا|المسا|مسا|ليل|^م$/.test(p))H+=12;else if(/الظهر/.test(p)&&H<10)H+=12;else if(!p&&H<7)H+=12;else if(H===12&&/ليل|الفجر/.test(p))H=0;const st=(H%24)*60+(m[2]?+m[2]:/نص/.test(m[3]||'')?30:/ربع/.test(m[3]||'')?15:0);const x=t.replace(m[0],' ').replace(/\s+/g,' ').trim()||'موعد';return{k:'event',s:st,t:x,dt,say:'موعد: '+x+'، '+hm(st)}}
  const big=/!|(^|\s)(مهم|ضروري)(\s|$)/.test(t);return{k:'task',t:t.replace(/!/g,'').replace(/\s+(مهم|ضروري)$/,'').trim(),big,dt,say:big?'مهمة كبيرة':'مهمة'}}
-function applyLine(p){const d=day(p.dt);switch(p.k){case'water':d.water=clamp(d.water+p.n,0,20);break;case'sleep':{const w=d.sleep?.w??390;d.sleep={w,b:(w-p.n+1440)%1440};break}case'move':d.move={k:p.t,m:d.move.m+p.n};break;
+/* several things in one line: split, tidy each piece, then parse it alone */
+const DAYW='(?:عقب باجر|بعد باجر|بعد بكره|بعد بكرة|باجر|بكرة|بكره|(?:يوم )?(?:الأحد|الاحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|الجمعه|السبت))';
+const FREE=/^(?:يوميات|مذكرة|ملاحظة|ذكرى)(?:\s|[:،])/, THANK=/^(?:ممتنة|ممتنه|امتنان|شكرا|الحمد لله)/;
+function tidy(x){x=norm(x).replace(/[.،,]+$/,'').replace(/باچر/g,'باجر').replace(/الثلاثا(?=\s|$)/g,'الثلاثاء').replace(/(الأربعا|الاربعا)(?=\s|$)/g,'الأربعاء').replace(/الأثنين/g,'الاثنين');
+ if(FREE.test(x)||THANK.test(x))return x;
+ const m=x.match(new RegExp('^(.*\\S)\\s+('+DAYW+')(?=\\s|$)(.*)$'));if(m)m[1]=m[1].replace(/\s+يوم$/,'');if(m&&!new RegExp('^'+DAYW+'\\s').test(x)&&!/(?:^|\s)(?:حق|قبل|من|لين|الى|إلى|عن|مثل|كل|ليوم)$/.test(m[1]))x=m[2]+(/^\s+\d{1,2}(?::\d\d)?(?:\s*(?:ونص|وربع))?\s*$/.test(m[3])?' '+m[1]+' الساعة'+m[3]:' '+m[1]+m[3]);
+ return x.replace(/\s+/g,' ').trim()}
+function parseMany(raw,s){const t=raw.trim();if(!t)return[];if(FREE.test(norm(t)))return[parse(t,s)].filter(Boolean);
+ const bits=t.split(/\s*(?:[،؛;\n]|,(?!\d))\s*|\s+و(?=(?:شربت|نمت|مشيت|ركضت|تمرنت|سبحت|تريقت|تغديت|تعشيت|ممتنة|ممتنه|عندي)\s)/).map(tidy).filter(Boolean),out=[];
+ for(const b of bits){const p=parse(b,s);if(!p)continue;const l=out.at(-1);if(p.k==='task'&&!p.big&&l&&(l.k==='meal'||l.k==='grat')&&!/\s/.test(b)){if(l.k==='meal'){l.t+='، '+b;l.say+='، '+b}else out.push({k:'grat',t:b.replace(/^و/,''),dt:l.dt,say:'امتنان: '+b.replace(/^و/,'')});continue}
+  if(p.k==='event'){p.t=p.t.replace(/^عندي\s+/,'');p.say='موعد: '+p.t+'، '+hm(p.s)}out.push(p)}return out}
+function applyLine(p,g){const d=day(p.dt);switch(p.k){case'water':d.water=clamp(d.water+p.n,0,20);break;case'sleep':{const w=d.sleep?.w??390;d.sleep={w,b:(w-p.n+1440)%1440};break}case'move':d.move={k:p.t,m:d.move.m+p.n};break;
  case'grat':{let i=d.grat.findIndex(x=>!x.trim());if(i<0)d.journal+=(d.journal?'\n':'')+'ممتنة: '+p.t;else d.grat[i]=p.t;break}case'note':d.journal+=(d.journal?'\n':'')+p.t;break;case'meal':d.meals[p.q]=(d.meals[p.q]?d.meals[p.q]+'، ':'')+p.t;break;
- case'event':d.events.push({id:uid(),t:p.t,s:p.s,e:Math.min(p.s+60,1440)});break;default:d.tasks.push({id:uid(),t:p.t,big:p.big})}saveDay(p.dt,d)}
+ case'event':d.events.push({id:uid(),t:p.t,s:p.s,e:Math.min(p.s+60,1440)});break;default:d.tasks.push({id:uid(),t:p.t,big:p.big})}saveDay(p.dt,d,{g})}
 
 /* ───────── day page ───────── */
 let scene=null;
@@ -623,22 +637,36 @@ const BF={
 };
 function lateTasks(s){const o=[];for(let i=1;i<=7;i++){const q=add(s,-i);(DB.get('day:'+q)?.tasks||[]).filter(t=>!t.done).forEach(t=>o.push({s:q,t}))}return o}
 function echo(s){for(const[n,t]of[[365,'قبل سنة'],[180,'قبل 6 شهور'],[90,'قبل 3 شهور'],[30,'قبل شهر'],[7,'قبل أسبوع']]){const q=add(s,-n),d=DB.get('day:'+q);const x=d&&(d.journal?.trim()||d.grat?.find(g=>g.trim()));if(x)return{q,t,x:x.length>110?x.slice(0,110)+'…':x}}return null}
-function story(s,d=day(s)){const a=[],F=feats(s,d);if(d.sleep)a.push('بدا اليوم عقب '+hrs(sleepLen(d.sleep))+' نوم');const n=d.tasks.filter(t=>t.done);if(n.length){const b=n.find(t=>t.big)||n[0];a.push('خلصتي '+plural(n.length,'مهمة وحدة','مهمتين','مهام','مهمة')+(n.length>1?'، أهمها «'+b.t+'»':': «'+b.t+'»'))}
+function story(s,d=day(s)){const a=[],F=feats(s,d);if(d.easy){const n=d.easy.filter(x=>x.done).length;a.push('كان يوم صعب'+(n?'، ومع هذا خلصتي '+['','وحدة','ثنتين','الثلاث كلهم'][n]:'، ومريتي فيه بهدوء'))}if(d.sleep)a.push('بدا اليوم عقب '+hrs(sleepLen(d.sleep))+' نوم');const n=d.tasks.filter(t=>t.done);if(n.length){const b=n.find(t=>t.big)||n[0];a.push('خلصتي '+plural(n.length,'مهمة وحدة','مهمتين','مهام','مهمة')+(n.length>1?'، أهمها «'+b.t+'»':': «'+b.t+'»'))}
  const e=eventsOf(s,d);if(e.length)a.push('كان عندج '+(e.length===1?'«'+e[0].t+'»':plural(e.length,'','موعدين','مواعيد','موعد')));if(d.move.m)a.push(d.move.k+' '+d.move.m+' دقيقة');if(d.water)a.push('شربتي '+plural(d.water,'كوب','كوبين','أكواب','كوب')+' ماي');if(d.mood)a.push('والمزاج: '+moodWord(d.mood));const g=d.grat.find(x=>x.trim());if(g)a.push('وامتنيتي لـ«'+g+'»');return a.length?a.join('، ')+'.':'الصفحة للحين حبة رمل. أي شي صغير يبدا الدانة.'}
 
+/* hard day: three tiny things, everything else waits untouched */
+const TINY=['خمس دقايق بدون جوال','افتحي الدريشة وخذي نفس','غسلي ويهج بماي بارد','مكالمة قصيرة مع أحد ترتاحين له','قعدة عشر دقايق بمكان هادي','ترتيب شي واحد صغير قدامج','لبس مريح','صفحة وحدة من كتاب'];
+function easyPool(d){return[...[...d.tasks].filter(t=>!t.done).sort((a,b)=>(b.big?1:0)-(a.big?1:0)).map(t=>({id:t.id,k:'task'})),{k:'water',id:'w'},...TINY.map((t,i)=>({k:'tiny',id:'y'+i}))]}
+const easyTxt=(d,x)=>x.k==='task'?d.tasks.find(t=>t.id===x.id)?.t||'':x.k==='water'?'كوب ماي':TINY[+x.id.slice(1)];
+function easyStart(d){const P=easyPool(d),t=P.find(x=>x.k==='task'),i=Math.floor(Math.random()*TINY.length);return[t||{k:'tiny',id:'y'+(i+1)%TINY.length},{k:'water',id:'w'},{k:'tiny',id:'y'+i}]}
+function easyCard(s,d,done){const n=d.easy.filter(x=>x.done).length,ids=d.easy.map(x=>x.id),wait=d.tasks.filter(t=>!t.done&&!ids.includes(t.id)).length,ev=eventsOf(s,d);
+ const tick=x=>{x.done=!x.done;if(x.k==='task'){const t=d.tasks.find(t=>t.id===x.id);if(t)t.done=x.done}else if(x.k==='water')d.water=clamp(d.water+(x.done?1:-1),0,20);done()};
+ const swap=i=>{const P=easyPool(d),cur=P.findIndex(x=>x.id===d.easy[i].id);for(let j=1;j<=P.length;j++){const c=P[(cur+j+P.length)%P.length];if(!ids.includes(c.id)){d.easy[i]={...c};break}}done()};
+ return h('section',{class:'blk easy',id:'b-easy','aria-label':'يوم صعب'},h('header',{},h('h2',{},n===3?'هذا يكفي اليوم':'اليوم يكفيج ثلاث'),h('span',{},n+' من 3')),
+  d.easy.map((x,i)=>h('div',{class:'task'+(x.done?' done':'')},h('button',{class:'pearl','aria-pressed':String(!!x.done),'aria-label':'تمت: '+easyTxt(d,x),style:{'--c':x.k==='task'?T.gold:T.blush},onclick:()=>tick(x)}),h('span',{class:'et'},easyTxt(d,x)),!x.done&&h('button',{class:'ic','aria-label':'غيّري: '+easyTxt(d,x),onclick:()=>swap(i)},'غيّريها'))),
+  ev.length?h('div',{class:'evs'},h('h3',{},'مواعيدج اليوم'),ev.map(e=>h('p',{},hm(e.s)+'، '+e.t))):'',
+  h('p',{class:'hint'},(n===3?'خلصتيهم كلهم. ارتاحي. ':'')+(wait?'باقي '+plural(wait,'مهمة وحدة تنتظرج','مهمتين ينتظرونج','مهام تنتظرج','مهمة تنتظرج')+' مثل ما هي. ':'')+'سلسلة عاداتج ما تنقطع.'),
+  btn('رجّعي اليوم كامل',()=>{d.easy=null;done()},'btn q'))}
 function vDay(s){let d=day(s);const root=h('div',{class:'sheet'}),cv=h('canvas',{role:'img','aria-label':'مشهد اليوم الحي'});const pn=diff('2027-01-01',s)+1,hj=hijri(s),oc=occasion(s),Q=D(s);
  const page=s<'2027-01-01'?'صفحة تمهيدية قبل بداية الكتاب':s>'2027-12-31'?'ما بعد الكتاب':'الصفحة '+pn+' من 365، الفصل '+CH[Q.getMonth()];
  const txt=h('div',{class:'txt'},h('div',{class:'daynum'},h('span',{class:'num'},Q.getDate()),h('small',{},DOW[Q.getDay()],h('br'),MON[Q.getMonth()]+' '+Q.getFullYear())),h('input',{value:d.title,placeholder:'سمّي هاليوم','aria-label':'عنوان اليوم',oninput:e=>{d.title=e.target.value;saveDay(s,d,{typing:true})}}),h('p',{},page),h('p',{},(hj?hj.d+' '+HM[hj.m-1]+' '+hj.y:'')+(oc?'، '+oc:'')));
  const re=(id,skip)=>{if(!skip)saveDay(s,d);const b=$('#b-'+id);if(b)b.replaceChildren(...BF[id](s,d,re).flat(9).filter(Boolean));scene?.update();sealT()};
- const line=h('input',{placeholder:'اكتبي أي شي يخص يومج','aria-label':'السطر الذكي',enterkeyhint:'done',autocomplete:'off',oninput:()=>{const p=parse(line.value,s);hint.replaceChildren(...(p?['بحطها في ',h('b',{},p.say),p.dt!==s?' يوم '+DOW[D(p.dt).getDay()]+' '+D(p.dt).getDate():'']:[tip]))}});
- const tip='جربي: صالون الساعة 5 العصر، 2 كوب ماي، نمت 7 ساعات، ممتنة لـ…';const hint=h('p',{class:'hint','aria-live':'polite'},tip);
- const cap=h('div',{class:'capture'},h('form',{onsubmit:e=>{e.preventDefault();const p=parse(line.value,s);if(!p)return;applyLine(p);line.value='';hint.textContent=tip;d=day(s);build();scene?.update();toast(p.say+(p.dt!==s?' ('+DOW[D(p.dt).getDay()]+')':''),'تراجع',doUndo)}},line,h('button',{class:'btn'},'أضيفي')),hint);
+ const line=h('input',{placeholder:'اكتبي أي شي يخص يومج','aria-label':'السطر الذكي',enterkeyhint:'done',autocomplete:'off',oninput:()=>{const L=parseMany(line.value,s);const wd=p=>p.dt!==s?' يوم '+DOW[D(p.dt).getDay()]+' '+D(p.dt).getDate():'';hint.replaceChildren(...(!L.length?[tip]:L.length===1?['بحطها في ',h('b',{},L[0].say),wd(L[0])]:[h('span',{class:'many'},L.map(p=>h('span',{},h('b',{},p.k==='task'?p.say+': '+p.t:p.say),wd(p))))]))}});
+ const tip='اكتبيها كلها مرة وحدة وبينها فاصلة: دكتور الثلاثاء 4، شربت كوبين ماي، أشتري حليب';const hint=h('p',{class:'hint','aria-live':'polite'},tip);
+ const cap=h('div',{class:'capture'},h('form',{onsubmit:e=>{e.preventDefault();const L=parseMany(line.value,s);if(!L.length)return;const p=L[0],g=uid();L.forEach(x=>applyLine(x,g));line.value='';hint.textContent=tip;d=day(s);build();scene?.update();toast(L.length>1?'انحطت '+plural(L.length,'','الثنتين','أشياء','شي')+' بمكانها':p.say+(p.dt!==s?' ('+DOW[D(p.dt).getDay()]+')':''),'تراجع',doUndo)}},line,h('button',{class:'btn'},'أضيفي')),hint);
  const body=h('div',{class:'body'});const st=h('p');const sealT=()=>{st.textContent=story(s,d)};
  function build(){const w=innerWidth,n=w>=1080?3:w>760?2:1,ids=blocksFor(d),wide=n>1?ids.filter(x=>x==='art'||x==='journal'):[],nar=ids.filter(x=>!wide.includes(x));const est={river:640,tasks:260+d.tasks.length*44,cycle:200,mood:320,water:130,sleep:290,move:170,meals:250,habits:130+habits().length*46,grat:200};
   const cols=Array.from({length:Math.min(n,nar.length||1)},()=>({h:0,b:[]}));nar.forEach(id=>{const c=cols.reduce((a,b)=>b.h<a.h?b:a);c.b.push(id);c.h+=est[id]||200});const mk=id=>h('section',{class:'blk',id:'b-'+id,'aria-label':BLK[id]},BF[id](s,d,re));
-  const ec=echo(s);body.replaceChildren(h('div',{class:'cols'},cols.map(c=>h('div',{class:'col'},c.b.map(mk)))),...(n===3&&wide.length===2?[h('div',{class:'pair'},mk('journal'),mk('art'))]:wide.map(mk)),ec?h('section',{class:'blk'},h('header',{},h('h2',{},'طفت لج ذكرى'),h('span',{},ec.t)),h('button',{class:'echo',onclick:()=>go('day',ec.q)},ec.x)):'',
+  tpls.hidden=!!d.easy;const ec=d.easy?null:echo(s);if(d.easy){const ok=()=>{saveDay(s,d);build();scene?.update()};body.replaceChildren(easyCard(s,d,ok),h('div',{class:'cols'},['mood','journal'].map(id=>h('div',{class:'col'},mk(id)))),h('div',{class:'seal'},h('h2',{},d.sealed?'هالصفحة مختومة':'اختمي اليوم'),st,btn(d.sealed?'فكّي الختم':'اختمي الصفحة',()=>{d.sealed=d.sealed?null:Date.now();ok();if(d.sealed)DB.snap()},d.sealed?'btn q':'btn')));sealT();return}
+  body.replaceChildren(h('div',{class:'cols'},cols.map(c=>h('div',{class:'col'},c.b.map(mk)))),...(n===3&&wide.length===2?[h('div',{class:'pair'},mk('journal'),mk('art'))]:wide.map(mk)),ec?h('section',{class:'blk'},h('header',{},h('h2',{},'طفت لج ذكرى'),h('span',{},ec.t)),h('button',{class:'echo',onclick:()=>go('day',ec.q)},ec.x)):'',
    h('div',{class:'seal'},h('h2',{},d.sealed?'هالصفحة مختومة':'اختمي اليوم'),st,btn(d.sealed?'فكّي الختم':'اختمي الصفحة',()=>{d.sealed=d.sealed?null:Date.now();saveDay(s,d);build();scene?.update();if(d.sealed){scrollTo({top:0,behavior:'smooth'});DB.snap()}},d.sealed?'btn q':'btn')));sealT()}
- const tpls=h('div',{class:'wrap',style:{padding:'.7rem 0 .2rem'}},Object.entries(TPL).map(([k,t])=>h('button',{class:'chip','aria-pressed':String((d.tpl||S().tpl)===k),onclick:e=>{d.tpl=k;saveDay(s,d);tpls.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));build();scene?.update()}},t.n)));
+ const tpls=h('div',{class:'wrap',style:{padding:'.7rem 0 .2rem'}},Object.entries(TPL).map(([k,t])=>h('button',{class:'chip','aria-pressed':String((d.tpl||S().tpl)===k),onclick:e=>{d.tpl=k;saveDay(s,d);tpls.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));build();scene?.update()}},t.n)),h('button',{class:'chip hard',onclick:()=>{d.easy=easyStart(d);saveDay(s,d);build();scene?.update()}},'يومي صعب'));
  cap.append(tpls);root.append(h('div',{class:'scene'},cv,txt,h('button',{class:'key',onclick:legend},'شنو يعني المشهد؟')),cap,body);build();scene?.stop();scene=Scene(s,cv);txt.classList.toggle('dark',scene.dark);root.rebuild=build;return root}
 function legend(){const L=[['الدانة','تكبر مع كل شي تسوينه، ولونها من مزاجج'],['مستوى البحر','يرتفع مع كل كوب ماي'],['الموج','يقوى مع حركتج'],['القمر','يكتمل كل ما قربتي من هدف نومج'],['السمك','كل سمكة مهمة خلصت'],['زرع القاع','كل نبتة عادة سويتيها'],['النوارس أو النجوم','كل وحدة سطر امتنان'],['البوم','يبحر من اليمين لليسار مع ساعات اليوم']];dlg('شنو يعني المشهد؟',h('ul',{class:'keyl'},L.map(([a,b])=>h('li',{},h('b',{},a+': '),b))),h('p',{class:'hint',style:{marginTop:'.8rem'}},'اليوم الفاضي مو فشل. كل دانة تبدا بحبة رمل.'))}
 function evDlg(s,e,isNew){const t=h('input',{class:'f',value:e.t,placeholder:'اسم الموعد','aria-label':'اسم الموعد'}),a=h('input',{class:'f',type:'time',value:t24(e.s),'aria-label':'من'}),b=h('input',{class:'f',type:'time',value:t24(Math.min(e.e,1439)),'aria-label':'إلى'}),r=h('input',{type:'checkbox',style:{width:'22px',height:'22px'}});r.checked=!!e.rec;
